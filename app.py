@@ -423,7 +423,8 @@ if not st.session_state.data_loaded:
         </div>""", unsafe_allow_html=True)
         st.markdown("")
         if st.button("Load Sample Data", type="primary", use_container_width=True):
-            documents, queries, ground_truth = load_sample_data()
+            with st.spinner("Loading sample data…"):
+                documents, queries, ground_truth = load_sample_data()
             st.session_state.documents = documents
             st.session_state.queries = queries
             st.session_state.ground_truth = ground_truth
@@ -450,7 +451,8 @@ if not st.session_state.data_loaded:
 
         if doc_files and queries_file:
             if st.button("Load Uploaded Data", use_container_width=True):
-                documents, queries, ground_truth = load_uploaded_data(doc_files, queries_file)
+                with st.spinner("Processing uploaded files…"):
+                    documents, queries, ground_truth = load_uploaded_data(doc_files, queries_file)
                 st.session_state.documents = documents
                 st.session_state.queries = queries
                 st.session_state.ground_truth = ground_truth
@@ -629,21 +631,22 @@ else:
 
         # ── Leaderboard ─────────────────────────────────────────────────────
         with tab_leader:
-            display_df = df.copy().sort_values("recall@k", ascending=False).reset_index(drop=True)
-            display_df.insert(0, "Rank", range(1, len(display_df) + 1))
+            with st.spinner("Building leaderboard…"):
+                display_df = df.copy().sort_values("recall@k", ascending=False).reset_index(drop=True)
+                display_df.insert(0, "Rank", range(1, len(display_df) + 1))
 
-            metric_cols = [c for c in display_df.columns if c not in [
-                "Rank", "chunker", "embedder", "retriever", "num_chunks", "avg_chunk_size", "error"
-            ]]
+                metric_cols = [c for c in display_df.columns if c not in [
+                    "Rank", "chunker", "embedder", "retriever", "num_chunks", "avg_chunk_size", "error"
+                ]]
 
-            styled = (
-                display_df.style
-                .format({col: "{:.3f}" for col in metric_cols})
-                .background_gradient(subset=["recall@k"], cmap="Greens", vmin=0, vmax=1)
-                .background_gradient(subset=["precision@k"], cmap="Greens", vmin=0, vmax=1)
-                .background_gradient(subset=["mrr"], cmap="Blues", vmin=0, vmax=1)
-                .background_gradient(subset=["ndcg@k"], cmap="Blues", vmin=0, vmax=1)
-            )
+                styled = (
+                    display_df.style
+                    .format({col: "{:.3f}" for col in metric_cols})
+                    .background_gradient(subset=["recall@k"], cmap="Greens", vmin=0, vmax=1)
+                    .background_gradient(subset=["precision@k"], cmap="Greens", vmin=0, vmax=1)
+                    .background_gradient(subset=["mrr"], cmap="Blues", vmin=0, vmax=1)
+                    .background_gradient(subset=["ndcg@k"], cmap="Blues", vmin=0, vmax=1)
+                )
 
             st.dataframe(styled, use_container_width=True, hide_index=True, height=400)
 
@@ -675,41 +678,42 @@ else:
                     index=0,
                 )
 
-            retriever_types = df["retriever"].unique()
-            for ret_type in retriever_types:
-                subset = df[df["retriever"] == ret_type]
-                if len(subset) == 0:
-                    continue
+            with st.spinner(f"Rendering heatmaps for {metric_choice}…"):
+                retriever_types = df["retriever"].unique()
+                for ret_type in retriever_types:
+                    subset = df[df["retriever"] == ret_type]
+                    if len(subset) == 0:
+                        continue
 
-                st.markdown(f"**{ret_type} Retrieval**")
+                    st.markdown(f"**{ret_type} Retrieval**")
 
-                pivot = subset.pivot_table(
-                    index="chunker",
-                    columns="embedder",
-                    values=metric_choice,
-                    aggfunc="first",
-                )
+                    pivot = subset.pivot_table(
+                        index="chunker",
+                        columns="embedder",
+                        values=metric_choice,
+                        aggfunc="first",
+                    )
 
-                fig = px.imshow(
-                    pivot,
-                    text_auto=".3f",
-                    color_continuous_scale="Greens",
-                    aspect="auto",
-                    labels={"x": "Embedding Model", "y": "Chunking Strategy", "color": metric_choice},
-                )
-                fig.update_layout(
-                    height=max(280, len(pivot) * 90 + 60),
-                    margin=dict(l=10, r=10, t=30, b=10),
-                    paper_bgcolor="rgba(0,0,0,0)",
-                    plot_bgcolor="rgba(0,0,0,0)",
-                    font=dict(color="#1A1A2E"),
-                    coloraxis_colorbar=dict(
-                        thickness=15,
-                        len=0.8,
-                    ),
-                )
-                fig.update_xaxes(side="bottom")
-                st.plotly_chart(fig, use_container_width=True, key=f"heatmap_{ret_type}_{metric_choice}")
+                    fig = px.imshow(
+                        pivot,
+                        text_auto=".3f",
+                        color_continuous_scale="Greens",
+                        aspect="auto",
+                        labels={"x": "Embedding Model", "y": "Chunking Strategy", "color": metric_choice},
+                    )
+                    fig.update_layout(
+                        height=max(280, len(pivot) * 90 + 60),
+                        margin=dict(l=10, r=10, t=30, b=10),
+                        paper_bgcolor="rgba(0,0,0,0)",
+                        plot_bgcolor="rgba(0,0,0,0)",
+                        font=dict(color="#1A1A2E"),
+                        coloraxis_colorbar=dict(
+                            thickness=15,
+                            len=0.8,
+                        ),
+                    )
+                    fig.update_xaxes(side="bottom")
+                    st.plotly_chart(fig, use_container_width=True, key=f"heatmap_{ret_type}_{metric_choice}")
 
         # ── Charts ──────────────────────────────────────────────────────────
         with tab_charts:
@@ -720,96 +724,97 @@ else:
                 key="chart_metric_select",
             )
 
-            # Ranked horizontal bar — all configurations
-            st.markdown(f"**All Configurations Ranked by {chart_metric}**")
-            ranked = df.copy().sort_values(chart_metric, ascending=True)
-            ranked["config"] = ranked["chunker"] + " · " + ranked["embedder"] + " · " + ranked["retriever"]
+            with st.spinner("Rendering charts…"):
+                # Ranked horizontal bar — all configurations
+                st.markdown(f"**All Configurations Ranked by {chart_metric}**")
+                ranked = df.copy().sort_values(chart_metric, ascending=True)
+                ranked["config"] = ranked["chunker"] + " · " + ranked["embedder"] + " · " + ranked["retriever"]
 
-            fig_rank = px.bar(
-                ranked,
-                x=chart_metric,
-                y="config",
-                orientation="h",
-                color=chart_metric,
-                color_continuous_scale="Blues",
-                range_color=[0, 1],
-                labels={chart_metric: chart_metric, "config": ""},
-                text=ranked[chart_metric].map("{:.3f}".format),
-            )
-            fig_rank.update_layout(
-                height=max(300, len(ranked) * 44 + 60),
-                margin=dict(l=10, r=10, t=10, b=10),
-                paper_bgcolor="rgba(0,0,0,0)",
-                plot_bgcolor="rgba(0,0,0,0)",
-                font=dict(color="#1A1A2E"),
-                coloraxis_showscale=False,
-                yaxis=dict(tickfont=dict(size=12)),
-            )
-            fig_rank.update_traces(textposition="outside")
-            fig_rank.update_xaxes(range=[0, 1.1], gridcolor="#F3F4F6")
-            st.plotly_chart(fig_rank, use_container_width=True, key="chart_ranked")
+                fig_rank = px.bar(
+                    ranked,
+                    x=chart_metric,
+                    y="config",
+                    orientation="h",
+                    color=chart_metric,
+                    color_continuous_scale="Blues",
+                    range_color=[0, 1],
+                    labels={chart_metric: chart_metric, "config": ""},
+                    text=ranked[chart_metric].map("{:.3f}".format),
+                )
+                fig_rank.update_layout(
+                    height=max(300, len(ranked) * 44 + 60),
+                    margin=dict(l=10, r=10, t=10, b=10),
+                    paper_bgcolor="rgba(0,0,0,0)",
+                    plot_bgcolor="rgba(0,0,0,0)",
+                    font=dict(color="#1A1A2E"),
+                    coloraxis_showscale=False,
+                    yaxis=dict(tickfont=dict(size=12)),
+                )
+                fig_rank.update_traces(textposition="outside")
+                fig_rank.update_xaxes(range=[0, 1.1], gridcolor="#F3F4F6")
+                st.plotly_chart(fig_rank, use_container_width=True, key="chart_ranked")
 
-            # Multi-metric grouped bar — compare configs across all metrics
-            st.markdown("**Multi-Metric Comparison (all configurations)**")
-            metric_cols_all = ["recall@k", "precision@k", "mrr", "ndcg@k"]
-            available_metrics_all = [m for m in metric_cols_all if m in df.columns]
-            df_melt = df.copy()
-            df_melt["config"] = df_melt["chunker"] + " · " + df_melt["embedder"] + " · " + df_melt["retriever"]
-            df_melt = df_melt[["config"] + available_metrics_all].melt(
-                id_vars="config", var_name="Metric", value_name="Score"
-            )
-            fig_multi = px.bar(
-                df_melt,
-                x="config",
-                y="Score",
-                color="Metric",
-                barmode="group",
-                color_discrete_sequence=["#5B6ABF", "#7C3AED", "#10B981", "#F59E0B"],
-                labels={"config": "Configuration", "Score": "Score"},
-            )
-            fig_multi.update_layout(
-                height=420,
-                margin=dict(l=10, r=10, t=10, b=120),
-                paper_bgcolor="rgba(0,0,0,0)",
-                plot_bgcolor="rgba(0,0,0,0)",
-                font=dict(color="#1A1A2E"),
-                xaxis=dict(tickangle=-30, tickfont=dict(size=11)),
-                yaxis=dict(gridcolor="#F3F4F6", range=[0, 1.05]),
-                legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0),
-            )
-            st.plotly_chart(fig_multi, use_container_width=True, key="chart_multi_metric")
+                # Multi-metric grouped bar — compare configs across all metrics
+                st.markdown("**Multi-Metric Comparison (all configurations)**")
+                metric_cols_all = ["recall@k", "precision@k", "mrr", "ndcg@k"]
+                available_metrics_all = [m for m in metric_cols_all if m in df.columns]
+                df_melt = df.copy()
+                df_melt["config"] = df_melt["chunker"] + " · " + df_melt["embedder"] + " · " + df_melt["retriever"]
+                df_melt = df_melt[["config"] + available_metrics_all].melt(
+                    id_vars="config", var_name="Metric", value_name="Score"
+                )
+                fig_multi = px.bar(
+                    df_melt,
+                    x="config",
+                    y="Score",
+                    color="Metric",
+                    barmode="group",
+                    color_discrete_sequence=["#5B6ABF", "#7C3AED", "#10B981", "#F59E0B"],
+                    labels={"config": "Configuration", "Score": "Score"},
+                )
+                fig_multi.update_layout(
+                    height=420,
+                    margin=dict(l=10, r=10, t=10, b=120),
+                    paper_bgcolor="rgba(0,0,0,0)",
+                    plot_bgcolor="rgba(0,0,0,0)",
+                    font=dict(color="#1A1A2E"),
+                    xaxis=dict(tickangle=-30, tickfont=dict(size=11)),
+                    yaxis=dict(gridcolor="#F3F4F6", range=[0, 1.05]),
+                    legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0),
+                )
+                st.plotly_chart(fig_multi, use_container_width=True, key="chart_multi_metric")
 
-            # Radar chart — best configuration profile
-            st.markdown("**Best Configuration — Metric Profile**")
-            radar_metrics = ["precision@k", "recall@k", "mrr", "ndcg@k", "map@k", "hit_rate@k"]
-            available_metrics = [m for m in radar_metrics if m in best_row.index]
-            values = [best_row[m] for m in available_metrics]
-            values.append(values[0])
-            labels = available_metrics + [available_metrics[0]]
+                # Radar chart — best configuration profile
+                st.markdown("**Best Configuration — Metric Profile**")
+                radar_metrics = ["precision@k", "recall@k", "mrr", "ndcg@k", "map@k", "hit_rate@k"]
+                available_metrics = [m for m in radar_metrics if m in best_row.index]
+                values = [best_row[m] for m in available_metrics]
+                values.append(values[0])
+                labels = available_metrics + [available_metrics[0]]
 
-            fig_radar = go.Figure(data=go.Scatterpolar(
-                r=values,
-                theta=labels,
-                fill="toself",
-                fillcolor="rgba(91, 106, 191, 0.15)",
-                line=dict(color="#5B6ABF", width=2.5),
-                marker=dict(size=6, color="#5B6ABF"),
-                name=f"{best_row['chunker']} · {best_row['embedder']} · {best_row['retriever']}",
-            ))
-            fig_radar.update_layout(
-                polar=dict(
-                    radialaxis=dict(visible=True, range=[0, 1], gridcolor="#E5E7EB", linecolor="#E5E7EB"),
-                    angularaxis=dict(gridcolor="#E5E7EB", linecolor="#E5E7EB"),
-                    bgcolor="rgba(0,0,0,0)",
-                ),
-                height=420,
-                margin=dict(l=80, r=80, t=30, b=30),
-                paper_bgcolor="rgba(0,0,0,0)",
-                font=dict(color="#1A1A2E"),
-                showlegend=True,
-                legend=dict(orientation="h", yanchor="top", y=-0.05, xanchor="center", x=0.5),
-            )
-            st.plotly_chart(fig_radar, use_container_width=True, key="chart_radar")
+                fig_radar = go.Figure(data=go.Scatterpolar(
+                    r=values,
+                    theta=labels,
+                    fill="toself",
+                    fillcolor="rgba(91, 106, 191, 0.15)",
+                    line=dict(color="#5B6ABF", width=2.5),
+                    marker=dict(size=6, color="#5B6ABF"),
+                    name=f"{best_row['chunker']} · {best_row['embedder']} · {best_row['retriever']}",
+                ))
+                fig_radar.update_layout(
+                    polar=dict(
+                        radialaxis=dict(visible=True, range=[0, 1], gridcolor="#E5E7EB", linecolor="#E5E7EB"),
+                        angularaxis=dict(gridcolor="#E5E7EB", linecolor="#E5E7EB"),
+                        bgcolor="rgba(0,0,0,0)",
+                    ),
+                    height=420,
+                    margin=dict(l=80, r=80, t=30, b=30),
+                    paper_bgcolor="rgba(0,0,0,0)",
+                    font=dict(color="#1A1A2E"),
+                    showlegend=True,
+                    legend=dict(orientation="h", yanchor="top", y=-0.05, xanchor="center", x=0.5),
+                )
+                st.plotly_chart(fig_radar, use_container_width=True, key="chart_radar")
 
         # ── Per-Query Details ───────────────────────────────────────────────
         with tab_details:
@@ -818,8 +823,9 @@ else:
                 selected_config = st.selectbox("Configuration", config_options)
 
                 if selected_config:
-                    pq_data = per_query[selected_config]
-                    pq_df = pd.DataFrame(pq_data)
+                    with st.spinner("Loading per-query breakdown…"):
+                        pq_data = per_query[selected_config]
+                        pq_df = pd.DataFrame(pq_data)
 
                     show_misses = st.toggle("Show only misses", value=False)
                     if show_misses and "hit" in pq_df.columns:

@@ -1,15 +1,17 @@
-# 🔬 RAG BenchKit
+# RAG BenchKit
 
 <p align="center">
   <strong>Find the best chunking, embedding, and retrieval strategy for your RAG pipeline — in minutes, not days.</strong>
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Python-3.10%2B-blue?style=flat-square&logo=python" />
+  <img src="https://img.shields.io/badge/Python-3.9%2B-blue?style=flat-square&logo=python" />
   <img src="https://img.shields.io/badge/Streamlit-1.28%2B-FF4B4B?style=flat-square&logo=streamlit" />
   <img src="https://img.shields.io/badge/License-MIT-green?style=flat-square" />
   <img src="https://img.shields.io/badge/PRs-welcome-brightgreen?style=flat-square" />
 </p>
+
+![RAG BenchKit Landing](screenshots/landing.png)
 
 ---
 
@@ -49,16 +51,49 @@ Doc-Aware  ─┘  OpenAI  ─┘          └─ Hybrid (RRF)
 
 ## Quick Start
 
+### 1. Clone the repo
+
 ```bash
 git clone https://github.com/sausi-7/rag-benchkit.git
 cd rag-benchkit
-pip install -e .
+```
+
+### 2. Create and activate a virtual environment
+
+```bash
+# Create venv
+python3 -m venv .venv
+
+# Activate — macOS/Linux
+source .venv/bin/activate
+
+# Activate — Windows (PowerShell)
+.venv\Scripts\Activate.ps1
+```
+
+### 3. Install dependencies
+
+For running the app:
+
+```bash
+pip install .
+```
+
+For development (includes pytest, ruff):
+
+```bash
+pip install -e ".[dev]"
+```
+
+### 4. Run the app
+
+```bash
 streamlit run app.py
 ```
 
 Then open the browser, click **Load Sample Data**, select your strategies, and hit **Run Benchmark**.
 
-**Requirements:** Python 3.10+. Local embeddings (MiniLM, BGE) run on CPU — no GPU needed. API keys for OpenAI/Cohere are entered in the sidebar.
+**Requirements:** Python 3.9+. Local embeddings (MiniLM, BGE) run on CPU — no GPU needed. API keys for OpenAI/Cohere are entered in the sidebar.
 
 ---
 
@@ -84,6 +119,8 @@ Then open the browser, click **Load Sample Data**, select your strategies, and h
 
 ## Dashboard tabs
 
+![Results Dashboard](screenshots/data.png)
+
 | Tab | What it shows |
 |-----|---------------|
 | **Leaderboard** | All combinations ranked by Recall@K with color-coded metric columns |
@@ -98,6 +135,7 @@ Then open the browser, click **Load Sample Data**, select your strategies, and h
 ```
 rag-benchkit/
 ├── app.py                          # Streamlit UI
+├── pyproject.toml                  # Package config and dependencies
 ├── src/rag_benchkit/
 │   ├── chunkers.py                 # 4 chunking strategies
 │   ├── embedders.py                # 5 embedding models
@@ -111,6 +149,17 @@ rag-benchkit/
 ```
 
 For architecture details, implementation notes, and how to extend the system, see [README_TECHNICAL.md](README_TECHNICAL.md).
+
+---
+
+## Running tests
+
+```bash
+# Make sure dev dependencies are installed
+pip install -e ".[dev]"
+
+pytest tests/
+```
 
 ---
 
